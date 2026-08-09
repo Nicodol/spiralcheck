@@ -198,6 +198,21 @@ yet, and this section is how you can tell which is which.
   turn error; distance exploding on one winding with the radial order violated
   is a misplaced sheet. The seven planted scenarios are a labelled training set
   for such rules. Nothing of it is written yet.
+- **Anything about how the fit unrolls the sheet.** A fit produces two things:
+  where the papyrus sits in the volume, and how to flatten it. This suite
+  grades the first and has no channel for the second, which is the half a
+  reader actually sees. Measured rather than asserted: re-indexing every
+  winding of a real run by six grid rows, with every coordinate, triangle and
+  column label untouched, moves the flattened chart by 126 voxels at the
+  median and leaves every published number identical bit for bit
+  (`scripts/z_shear_blindness.py`, VALIDATION.md section 4c). Offset
+  neighbouring windings in opposite directions and the unrolled image becomes
+  a staircase that cuts every line of text at every winding boundary, still
+  for free. Nothing here says a real fitter does that — the experiment
+  re-indexes the fit by hand — but nothing here would notice if one did.
+  What would close it is an external reference the fitter never consumed;
+  which one is an open question, and DESIGN.md's Non-goals explain why the
+  obvious candidates were left out of v0.
 - **Scoring a fit that is not ours.** Every report in `examples/` scores our
   own runs on one 300-slice window of one scroll, which is the weakest thing
   about this repository. The tool is producer-agnostic within the tifxyz

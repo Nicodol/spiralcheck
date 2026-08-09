@@ -236,6 +236,187 @@ identity through the fit's own transform and only on the fit's own inputs,
 while this suite checks it on withheld evidence, from the surfaces
 themselves.
 
+## 4c. The blind spot no channel here covers: how the fit unrolls the sheet
+
+Section 4b is about *where* a surface sits, and ends by saying which channel
+covers the gap. This one is about the other half of what a fit produces, and
+no channel covers it at all.
+
+A `tifxyz` surface is a grid: columns run around the spiral, rows run along
+the sheet. The flattened image a papyrologist reads, and the one ink
+detection runs on, *is* that grid. Every accuracy metric in this suite is a
+function of the grid's geometry and its **column** index, and of nothing
+else:
+
+- surface distance is a nearest-point query against the triangle soup
+  (`metrics.py:325`): it sees where the surface is, not how it is
+  parameterized;
+- the continuous winding coordinate is `u = wid + (column + 0.5) / n_columns`
+  (`metrics.py:88`), a function of the column index alone;
+- winding agreement compares integer winding ids against a *rounded*
+  annotation delta (`metrics.py:326`, `:345-346`), so it resolves whole
+  windings and nothing finer;
+- normal agreement compares normals, and the intrinsic checks bin vertex
+  *positions* by (z, theta) around the umbilicus (`intrinsic.py:113-122`).
+
+The fitted grid's **row** index never enters any of them as a value. It
+enters once, as adjacency, in `QuadSurface.triangles()`, which decides which
+vertices are stitched into a quad. So two fits that put the same surface in
+the same place and index its rows differently are the same fit as far as
+every number in this document is concerned — while one of them flattens to a
+readable image and the other does not.
+
+`scripts/z_shear_blindness.py` measures that on the `quality2` run of section
+6 (120 windings, the same 94 sealed patches, 49,458 scored points).
+
+### The control with a known answer: re-index the rows, touch nothing else
+
+Every winding surface of that run carries at least six all-invalid grid rows
+of margin, so its content can be moved to different row indices *inside its
+own grid*. Row order is preserved, so every quad is stitched from exactly the
+vertices it was stitched from before: same coordinates, same triangles, same
+column labels, same valid-vertex count. Only the row index each vertex
+answers to changes — six rows, 120 vox, 1.15 mm at 9.6 um/vox.
+
+| the fit | chart moved | dist p50 | dist p99 | within tau | sheet | normals p90 |
+|---|---|---|---|---|---|---|
+| as it ships | reference | 1.99 vox | 16.83 vox | 84.0% | 0.744 | 17.94 deg |
+| every winding +6 rows | p50 126 vox | 1.99 | 16.83 | 84.0% | 0.744 | 17.94 |
+| alternating +6 / -6 rows | p50 126 vox | 1.99 | 16.83 | 84.0% | 0.744 | 17.94 |
+
+Not "barely moves": **identical bit for bit**, the per-point arrays included
+(distance, assigned winding, continuous u, sheet label, normal angle) and the
+intrinsic block with them. The script asserts that equality rather than
+eyeballing the table.
+
+The alternating row is the one that matters. Offsetting neighbouring windings
+in opposite directions puts each winding's flattened strip 12 grid rows, 239
+vox, out of register with its neighbours': laid side by side, which is what
+unrolling a scroll produces, the image is a staircase and every line of text
+is cut at every winding boundary. The chart moved by 126 vox at the median
+and 399 at the worst, and not one published number moved by a bit. (A uniform
+offset, the row above it, is the degenerate case kept as a reference: it
+translates the whole image and would cost a reader nothing. Both are equally
+invisible, which is the point.)
+
+This is invariance **by construction**, not a measured insensitivity, and
+that is worth more than a small number would be. It is also exactly as
+narrow as its construction: it covers a row offset that is *constant within a
+winding*, because that is what leaves the triangulation alone. A shear inside
+one winding cannot be exact — re-scheduling rows per column re-wires the mesh
+— which is what the next experiment is for.
+
+### The smooth case: shearing the rows inside a winding
+
+Each column's interior vertices are re-placed along its own polyline, between
+vertices already joined by a quad edge, with both ends of every column pinned
+so the surface keeps its boundary and every column keeps its extent. The
+schedule is warped by up to 4 grid rows, in a full cycle across the winding's
+columns: a fit that loses register as it winds. 42,170 columns were
+re-scheduled and 2 left alone (a hole leaves no single polyline to slide
+along).
+
+The chart moved by 28.7 vox at the median, 249 at the worst. Against that:
+dist p50 +0.077 vox, dist p99 +0.031, within-tau +0.047 points, sheet
+consistency -0.002, normals p90 -0.315 deg.
+
+Two limits belong next to those numbers. First, this one does move the
+surface, so it is an empirical insensitivity and not a proof: every
+re-scheduled vertex sits 4.8e-04 vox from the original mesh, but a seeded
+2,000-face sample of the re-wired triangles sits a median 0.170 and a maximum
+5.815 vox from it — the coarsest winding here carries 53 columns around a
+full turn, so its triangles are wide and re-wiring them is not free. The
+score moved by less than a tenth of a voxel while the surface moved by up to
+5.8, which is the right direction for the claim but is a bound, not an
+identity. Second, the intrinsic block is *not* invariant here, because the
+warp moves vertices between (z, theta) bins: crossings 138 -> 176, collapsed
+gaps 194 -> 222, inflated 682 -> 689. It notices that something changed; it
+does not localize a shear, and nothing here says which way those counters
+would move on a different family.
+
+### The mirror experiment, and the prediction that did not survive
+
+The direct analogue of 4b — displace the held-out **evidence**, this time
+along the scroll axis rather than radially, by the same multiples of the same
+run's own pitch — was written expecting nothing to move. It does not hold,
+and it is reported rather than dropped.
+
+The two halves of the table below are the same run, the same sealed patches
+and the same 38.2 vox, but they do not share a reference row and are not
+meant to be read across it. `score_patch` clips quad centers to the fitted z
+window, so displacing evidence along z would change *which* points are
+scored; the axial rows therefore restrict the evidence to that window shrunk
+by the largest displacement, which leaves 87 of the 94 patches and holds the
+scored set at 33,736 points on every row, against 49,458 for the radial
+half. Each half is internally comparable, which is what the deltas use.
+
+| displacement of the evidence | dist p50 | within tau | matched winding |
+|---|---|---|---|
+| radial reference | 1.99 vox | 84.0% | reference |
+| radial, two pitches (38.2 vox) | 3.80 (+1.81) | 73.3% | **+2.0** |
+| axial reference | 1.80 vox | 88.1% | reference |
+| axial, two pitches (38.2 vox) | 3.53 (+1.73) | 77.5% | **+0.0** |
+
+The distance channel responds to the two displacements by almost the same
+amount, +1.81 vox against +1.73, and so tells them apart not at all. What
+tells them apart is winding identity, and only in one direction: exactly +2
+for the radial displacement, exactly 0 for the axial one, at every amplitude
+tested. Sheet consistency is not silent under the axial displacement either
+(0.758 -> 0.513), only unspecific; `pitch_blindness.py` does not report that
+column, so no comparison against the radial case is offered here.
+
+The reason the original expectation was wrong is worth stating, because it
+also bounds what this experiment could ever have shown: a real fitted sheet
+undulates along z, so translating evidence along the scroll axis is **not** a
+slide within the surface. Only the re-indexing above is. On the ideal
+synthetic scroll of section 2, whose sheets do not undulate, every channel
+does stay put under the axial displacement; the script reports which of the
+two it measured instead of asserting either.
+
+**One number in 4b is run-dependent, and this run says so.** 4b reports that
+two pitches of radial displacement move the median distance by 0.23 vox
+"nothing", on the `smoke8` run. The same script on `quality2` moves it by
+1.81 vox, because `smoke8`'s evidence already sits 3.83 vox from its surfaces
+while `quality2`'s sits 1.99 vox from a tighter fit, and there is more room
+above a tighter fit to fall. What is not run-dependent is the winding
+channel, exact at +1 and +2 on both. 4b's numbers are correct for the run it
+names; its "nothing" is a property of that fit, and the complementarity
+claim it supports rests on the winding column rather than on the distance
+one.
+
+### Scope
+
+Stated carefully, because it is easy to overstate in either direction.
+
+What is established: **this suite cannot distinguish a fit from a
+re-indexing of itself**, and the re-indexing can be arbitrarily damaging to
+the flattened image. That is a gap in the instrument, demonstrated by
+construction on real fitted surfaces, and it applies to every accuracy number
+in this document.
+
+What is **not** established, and is not claimed anywhere here: that any real
+fitter produces such a chart. Both experiments perturb something by hand —
+one the evidence, one the fit's row indexing — the same distinction
+`scripts/planted_defects_real.py` draws about 4b. Nothing was measured about
+how `fit_spiral`, or any other producer, actually schedules its rows, and a
+producer that derives rows from arclength along the sheet may never come near
+this. The claim is about what the ruler can resolve, not about what is being
+measured with it.
+
+Nor is this a criticism of villa's satisfaction metrics, which are computed
+at input points through the fitted transform and are equally a statement
+about placement. The gap is shared, not local to this suite.
+
+What would close it needs a reference this suite does not currently consume.
+DESIGN.md's Non-goals exclude intrinsic sheet quality (angular defect,
+in-sheet stretching) on the grounds that they judge the flattened chart
+rather than where the surface sits, and that a run can be perfectly
+developable and one winding out of place. This section is the converse of the
+same observation, now with a number on it: a run can be perfectly placed and
+unreadably unrolled, and nothing here would notice. Whether the answer is
+those intrinsic metrics or an external reference is an open question and not
+one this section settles.
+
 ## 5. Leakage control: hash audit plus geometric measurement
 
 `spiralcheck split` groups patches into families first (overlapping `*_sel_*`
@@ -1146,8 +1327,18 @@ uv run python scripts/winding_annotations_real.py --meshes <meshes> \
     --pcl <same_windings.json> --umbilicus <umbilicus.json> \
     --satisfied <satisfied_fitted.json> --variant plain --tau 6 \
     --z-range 10600,10900 --out <out.json>   # section 10; one pass
+uv run python scripts/z_shear_blindness.py <meshes> <heldout> \
+    --umbilicus <umbilicus.json> --z-range 10600,10900   # section 4c; ~40 min
+uv run python scripts/pitch_blindness.py <meshes> <heldout> \
+    --umbilicus <umbilicus.json> --z-range 10600,10900   # 4b, and 4c's radial rows
 ```
 
 The planted-defect run scores nine times and peaks around 5 GB, so `--only
 <scenario>` runs them one at a time on a small machine; `null` must run first,
 since it writes the reference the others read.
+
+Section 4c needs both of the last two lines, on the same `quality2` meshes:
+its table sets the axial displacement against the radial one on one run, and
+4b's published radial numbers are the `smoke8` run instead. `z_shear_blindness`
+also scores nine times, peaks around 3 GB, and prints its progress to stderr so
+that redirecting stdout captures the tables alone.

@@ -7,6 +7,41 @@ own published numbers were wrong, is in [VALIDATION.md](VALIDATION.md).
 
 ## Unreleased (August 2026): first-contact usability round, planted defects on a real fit, then a real winding label
 
+- `scripts/z_shear_blindness.py` and VALIDATION.md section 4c: **the suite cannot tell a
+  fit from a re-indexing of itself**, measured on the `quality2` run. Every accuracy
+  metric here is a function of the fitted surfaces' geometry and their *column* index;
+  the row index enters only as adjacency, through `QuadSurface.triangles()`, and never
+  as a value. Re-indexing every winding by six grid rows inside its own invalid margin —
+  same coordinates, same triangles, same column labels, same valid-vertex count — moves
+  the flattened chart by 126 vox at the median and 399 at the worst and leaves every
+  published number **identical bit for bit**, per-point arrays and intrinsic block
+  included. Alternating the offset between neighbouring windings turns the unrolled
+  image into a staircase that cuts every line of text at every winding boundary, and
+  changes nothing. This is invariance by construction rather than a measured
+  insensitivity, and it is exactly as narrow as its construction: a shear *inside* one
+  winding re-wires the mesh, so a second experiment measures that case and bounds it
+  (chart moved 28.7 vox median, published numbers under 0.08 vox, but the re-wired
+  triangles sit up to 5.8 vox off the original surface, and the intrinsic counters do
+  move). No claim is made that any producer emits such a chart: both experiments perturb
+  something by hand, the distinction `scripts/planted_defects_real.py` already draws
+  about `pitch_blindness.py`.
+- **A prediction walked back in the same section.** The mirror experiment — displacing
+  the held-out evidence along the scroll axis instead of radially — was written expecting
+  nothing to move, and that is wrong on real data: only the winding channel is blind
+  (exactly 0 at every amplitude, against exactly +2 for the radial displacement), while
+  distance p50 goes 1.80 -> 3.53 vox and sheet consistency 0.758 -> 0.513 under two
+  pitches. A real sheet undulates along z, so translating evidence along the axis is not
+  a slide within the surface. It is kept because it isolates what does the
+  discriminating: distance responds to the radial and axial displacements by almost the
+  same amount (+1.81 vs +1.73 vox) and separates them not at all. The script reports
+  which of the two outcomes it measured rather than asserting either, and its exit code
+  gates the winding channel alone.
+- **A number in section 4b bounded.** 4b's "two pitches move the median distance by 0.23
+  vox, nothing" is a property of the `smoke8` run, not of the method: the same script on
+  `quality2` moves it by 1.81 vox, because there is more room to fall above a tighter
+  fit. 4b's numbers stay correct for the run it names; section 4c says which part of the
+  complementarity claim rests on the distance column (none of it) and which on the
+  winding column (all of it).
 - `spiralcheck annotations`: score a run against villa point collections — the winding
   evidence VC3D actually produces on PHerc. Paris 4 — from the exported meshes and the
   umbilicus, with no checkpoint, no torch and no GPU. It is villa's own pcl satisfaction

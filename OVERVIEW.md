@@ -139,6 +139,27 @@ which checks a 0.45-pitch spiral-space tolerance and would catch the same
 error; the difference stays the one above, that satisfaction checks it
 through the fit's own transform and only on the fit's own inputs.
 
+**A second blind spot, which nothing here covers**
+
+A fit produces two things: where the sheet sits in the volume, and how to
+unroll it flat. Everything above grades the first. The second is the output
+grid itself, and every accuracy metric here is a function of that grid's
+geometry and its *column* index: the **row** index enters only as adjacency,
+deciding which vertices form a quad, and never as a value.
+`scripts/z_shear_blindness.py` turns that into a control with a known answer
+on the same real run: re-index every winding by six grid rows inside its own
+invalid margin — same coordinates, same triangles, same column labels — and
+the flattened chart moves by 126 vox at the median, 399 at the worst, while
+every published number stays **identical bit for bit**. Offset neighbouring
+windings in opposite directions and the unrolled image becomes a staircase
+that cuts every line of text at every winding boundary, still for free. That
+is invariance by construction rather than a small measured number, and it is
+the honest limit of every accuracy column here: this suite cannot tell a fit
+from a re-indexing of itself. It is not a claim that any producer emits such
+a chart — the experiment re-indexes the fit by hand. VALIDATION.md section 4c
+has the numbers, the narrower in-winding case, and a prediction of ours that
+the same script walked back.
+
 **Demonstration on two real fits**
 
 Two real `fit_spiral` runs on PHerc. Paris 4 (z 10600-10900, consumer GPU,

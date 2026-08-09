@@ -511,5 +511,15 @@ claim this suite makes is about placement against independent evidence. A run ca
 developable and one winding out of place. Adding them would widen the tool and blur that claim;
 they belong in a later version that says plainly they answer a different question.
 
+The converse of that trade is now measured rather than left implicit, because it is the price this
+non-goal charges: a run can also be perfectly placed and unreadably unrolled, and nothing here
+would notice. The row index of the fitted grid enters no metric in this suite as a value — only as
+adjacency, in `QuadSurface.triangles()` — so re-indexing every winding of a real run by six grid
+rows leaves every published number identical bit for bit while the flattened chart moves by 126
+voxels at the median (`scripts/z_shear_blindness.py`, VALIDATION.md section 4c). That does not
+argue for adding the two metrics above, which judge a chart's *distortion* and would not see a
+re-indexing either; it says what the non-goal costs, so that a later version choosing an
+instrument for the flattening knows what it has to cover.
+
 Later maybe: CI-friendly tiny fixtures, a `--compare` HTML report, ScrollFiesta adapter if formats
 differ, and a cross-check of the distance engine against the paper's reference mesh.
