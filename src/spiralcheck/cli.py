@@ -108,6 +108,8 @@ def cmd_score(args) -> int:
             f"--unseen-min-dist must be a positive number, got {args.unseen_min_dist}: "
             "a non-positive threshold would report seen evidence as unseen"
         )
+    if args.chunk_size is not None and args.chunk_size < 1:
+        _die(f"--chunk-size must be a positive integer >= 1, got {args.chunk_size}")
     z_range = _parse_z_range(args.z_range)
     _load_umbilicus(args.umbilicus)  # validate now; reparsed cheaply at use site
     if not Path(args.meshes).is_dir():
@@ -225,10 +227,17 @@ def cmd_score(args) -> int:
                 )
                 return 5
             audit_meta["fit_inputs_load_errors"] = len(input_errors)
+    if args.chunk_size is not None and not args.fit_inputs:
+        print(
+            "note: --chunk-size without --fit-inputs: chunk-parentage leakage "
+            "requires --fit-inputs and was not computed.",
+            file=sys.stderr,
+        )
     try:
         scores, aggregate = score_patches(
             patches, family, tau=args.tau, z_range=z_range,
             input_family=input_family, unseen_min_dist=args.unseen_min_dist,
+            chunk_size=args.chunk_size,
         )
     except NoScorablePoint as exc:
         _die(str(exc))
@@ -256,6 +265,8 @@ def cmd_score(args) -> int:
         "unseen_min_dist": args.unseen_min_dist if args.fit_inputs else None,
         **audit_meta,
     }
+    if args.chunk_size is not None:
+        meta["chunk_size"] = args.chunk_size
     if load_errors:
         meta["patch_load_errors"] = load_errors
     report = write_report(
@@ -556,6 +567,11 @@ def main(argv: list[str] | None = None) -> int:
         "--unseen-min-dist", type=float, default=2.0,
         help="points within this distance (vox) of a fit input surface count "
         "as seen evidence; the 'unseen' aggregate scores only the rest",
+    )
+    p.add_argument(
+        "--chunk-size", type=int, default=None,
+        help="opt-in Zarr CT chunk edge length (>= 1, e.g. 64 for 64^3 chunks) "
+        "to report chunk-parentage overlap against --fit-inputs",
     )
     p.add_argument(
         "--allow-unlisted-patches", action="store_true",

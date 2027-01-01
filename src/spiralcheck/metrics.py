@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .chunk_leakage import shared_ct_chunk_fraction, validate_chunk_size
 from .geometry import TriangleSoup, surface_distance
 from .io_tifxyz import QuadSurface
 
@@ -438,6 +439,7 @@ def score_patches(
     z_range: tuple[float, float] | None = None,
     input_family: dict[str, QuadSurface] | None = None,
     unseen_min_dist: float = DEFAULT_UNSEEN_MIN_DIST,
+    chunk_size: int | None = None,
 ) -> tuple[list[PatchScore], dict]:
     """Score every held-out patch; return per-patch scores and aggregates.
 
@@ -448,8 +450,13 @@ def score_patches(
     ``input_family`` is the fit's input patch set. When given, the aggregate
     carries an ``evidence_leakage`` profile (how much scored evidence lies
     within touching distance of an input surface) and an ``unseen`` aggregate
-    computed only on points beyond ``unseen_min_dist`` of every input.
+    computed only on points beyond ``unseen_min_dist`` of every input. When
+    ``chunk_size`` is also provided, the aggregate includes ``chunk_leakage``
+    measuring shared ``chunk_size**3`` Zarr CT chunks between scored and input
+    quad centers.
     """
+    if chunk_size is not None:
+        chunk_size = validate_chunk_size(chunk_size)
     family_soup = WindingFamilySoup.from_family(family)
     input_soup = None
     if input_family:
@@ -527,4 +534,19 @@ def score_patches(
             },
         }
         aggregate["unseen"] = _subset_aggregate(scores, tau, unseen_min_dist)
+        if chunk_size is not None:
+            scored_pts = np.concatenate([s.point_zyx for s in scores])
+            input_pts_parts = []
+            for surface in input_family.values():
+                centers, _ = surface.quad_centers()
+                if len(centers):
+                    input_pts_parts.append(centers)
+            input_pts = (
+                np.concatenate(input_pts_parts)
+                if input_pts_parts
+                else np.zeros((0, 3), dtype=np.float64)
+            )
+            aggregate["chunk_leakage"] = shared_ct_chunk_fraction(
+                scored_pts, input_pts, chunk_size=chunk_size
+            )
     return scores, aggregate
